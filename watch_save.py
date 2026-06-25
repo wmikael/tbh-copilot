@@ -170,28 +170,43 @@ def _write_session(start, end):
         print(f"[tbh] Aviso: nao foi possivel gravar sessao: {e}")
 
 # ── Steam price cache ─────────────────────────────────────────────────────────
+# Rate limit: ~20 req/min on the undocumented /market/priceoverview/ endpoint.
+# We serialize all outbound Steam calls through a lock with a 1.5s minimum gap.
 
 _price_cache = {}
+_steam_lock = threading.Lock()
+_last_steam_req = 0.0
+STEAM_MIN_GAP = 1.5  # seconds between requests to avoid 429
 
 
 def _fetch_steam_price(name):
     cached = _price_cache.get(name)
     if cached and time.time() - cached.get("_t", 0) < PRICE_TTL:
         return {k: v for k, v in cached.items() if k != "_t"}
+
     url = (
         "https://steamcommunity.com/market/priceoverview/"
         "?appid=3678970&currency=1&market_hash_name=" + urllib.parse.quote(name)
     )
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read())
+
+    with _steam_lock:
+        global _last_steam_req
+        gap = time.time() - _last_steam_req
+        if gap < STEAM_MIN_GAP:
+            time.sleep(STEAM_MIN_GAP - gap)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                data = json.loads(resp.read())
+            _last_steam_req = time.time()
+            if not data.get("success"):
+                return {"success": False, "error": "no listings"}
             data["_t"] = time.time()
             _price_cache[name] = data
-            result = {k: v for k, v in data.items() if k != "_t"}
-            return result
-    except Exception as e:
-        return {"success": False, "error": str(e)}
+            return {k: v for k, v in data.items() if k != "_t"}
+        except Exception as e:
+            _last_steam_req = time.time()
+            return {"success": False, "error": str(e)}
 
 # ── Watcher thread ────────────────────────────────────────────────────────────
 
