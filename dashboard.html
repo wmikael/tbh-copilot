@@ -836,6 +836,7 @@ function renderGoldCart(rec){
 let farmSort=localStorage.getItem('tbh_farmsort')||'gold';
 let farmHorizon=+(localStorage.getItem('tbh_farmhz'))||8;
 function renderFarm(rec){
+ if(document.activeElement&&document.activeElement.classList.contains('fca-in'))return;
  const f=rec.farm,pt=LOC.startsWith('pt');
  const gx=r=>`<b class="g">${fmtK(r.goldPerSec)}</b> g/s · <b class="x">${fmtK(r.expPerSec)}</b> xp/s`;
  const card=(cls,tag,r,extra='')=>`<div class="fcard ${cls}">${bossFace(r.key,42,r.diff)}<span class="tag">${tag}</span><div class="f-body"><div class="f-stage">${stageLabel(r.key)} <small>${stageName(r.key)} · ${r.diff&&r.diff!=='NORMAL'?`<span style="color:${diffColor(r.diff)}">${t('d_'+String(r.diff).toLowerCase())}</span> · `:''}${t('lv_short')}${r.lvl}</small></div><div class="f-rate">${gx(r)} ${extra}</div></div></div>`;
@@ -1438,6 +1439,7 @@ const sel=$('lang');sel.innerHTML=I18N.LOCALES.map(([c,n])=>`<option value="${c}
 sel.onchange=()=>{LOC=sel.value;localStorage.setItem('tbh_loc',LOC);document.documentElement.lang=LOC;treeBuilt=false;if(lastRec)render(lastRec,lastMeta);if(!$('gate').classList.contains('hide'))openGate(handle?'reconnect':'pick');};
 document.documentElement.lang=LOC;
 if(window.TBH_DEMO)render(window.TBH_DEMO.rec,{gold:window.TBH_DEMO.meta.gold,goldPerHour:window.TBH_DEMO.meta.goldPerHour,playTimeH:window.TBH_DEMO.meta.playTimeH,version:window.TBH_DEMO.meta.version});
+window.addEventListener('beforeunload',()=>{const a=document.activeElement;if(a&&a.classList.contains('fca-in')){const raw=a.value.trim(),sec=parseClock(raw),k=a.dataset.k;if(raw==='')delete MANUALCAL[k];else if(sec&&sec>=5&&sec<=1800)MANUALCAL[k]=sec;try{localStorage.setItem('tbh_clearcal',JSON.stringify(MANUALCAL));}catch(e){}}});
 (async()=>{const hasServer=await tryLocalServer();if(hasServer){startServerMode();}else{try{const h=await idbGet('h');if(h){handle=h;openGate('reconnect');}else openGate('pick');}catch{openGate('pick');}}})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname)))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
